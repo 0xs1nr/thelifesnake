@@ -223,6 +223,8 @@ class Apple:
 score_rect = BIG_FONT.render("1", True, MESSAGE_COLOR).get_rect(
     center=(WIDTH / 2, HEIGHT / 20 + HEIGHT / 30)
 )
+pause_label = SMALL_FONT.render("Paused", True, SCORE_COLOR, ARENA_COLOR)
+pause_rect = pause_label.get_rect(center=(WIDTH // 2, HEIGHT // 2))
 
 draw_grid()
 
@@ -268,14 +270,14 @@ while True:
                 snake.ymov = 0
                 snake.xmov = -1
 
-    # While paused, do not advance the snake or redraw the arena.
-    # The existing objects are still displayed below.
+    # Advance the snake only during active play.
     if game_on:
         snake.update()
-        arena.fill(ARENA_COLOR)
-        if show_grid:
-            draw_grid()
-        apple.update()
+
+    arena.fill(ARENA_COLOR)
+    if show_grid:
+        draw_grid()
+    apple.update()
 
     # Draw tail segments first and the head last, so the head is visible.
     for square in snake.tail:
@@ -293,7 +295,14 @@ while True:
         snake.got_apple = True
         apple = Apple(snake)
 
-    # Show this frame and limit how often the loop runs. GAME_SPEED
-    # currently controls both drawing and movement.
+    if not game_on:
+        under_pause_label = arena.subsurface(pause_rect).copy()
+        arena.blit(pause_label, pause_rect)
+
     pygame.display.update()
+    if not game_on:
+        # The next update may draw Game Over over this frame.
+        arena.blit(under_pause_label, pause_rect)
+
+    # GAME_SPEED controls both drawing and movement.
     clock.tick(GAME_SPEED)
