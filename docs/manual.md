@@ -54,7 +54,8 @@ Controls
 --------
 
 - **Arrow keys or WASD:** Steer the snake.
-- **P:** Pause or resume the game.
+- **P:** Pause or resume the game. A `Paused` label appears over the arena
+  until play resumes.
 - **Q or Escape:** Quit the game.
 
 At the start and Game Over screens, press any key other than Q or Escape
