@@ -53,8 +53,7 @@ The goal is simple: eat as many apples as you can.
 Controls
 --------
 
-- **Arrow keys, WASD, or the numeric keypad:** Steer the snake. On the
-  keypad, use 8 (up), 4 (left), 6 (right), and 2 or 5 (down).
+- **Arrow keys or WASD:** Steer the snake.
 - **P:** Pause or resume the game. A `Paused` label appears over the arena
   until play resumes.
 - **Q or Escape:** Quit the game.

@@ -257,18 +257,16 @@ while True:
                 continue
             elif event.key == pygame.K_g:
                 show_grid = not show_grid
-            elif event.key in (
-                pygame.K_DOWN, pygame.K_s, pygame.K_KP2, pygame.K_KP5
-            ):
+            elif event.key == pygame.K_DOWN or event.key == pygame.K_s:
                 snake.ymov = 1
                 snake.xmov = 0
-            elif event.key in (pygame.K_UP, pygame.K_w, pygame.K_KP8):
+            elif event.key == pygame.K_UP or event.key == pygame.K_w:
                 snake.ymov = -1
                 snake.xmov = 0
-            elif event.key in (pygame.K_RIGHT, pygame.K_d, pygame.K_KP6):
+            elif event.key == pygame.K_RIGHT or event.key == pygame.K_d:
                 snake.ymov = 0
                 snake.xmov = 1
-            elif event.key in (pygame.K_LEFT, pygame.K_a, pygame.K_KP4):
+            elif event.key == pygame.K_LEFT or event.key == pygame.K_a:
                 snake.ymov = 0
                 snake.xmov = -1
 
