@@ -98,6 +98,17 @@ def center_prompt(title, subtitle):
         sys.exit()
 
 
+def draw_final_score(final_score):
+    """Draw the final score above the Game Over title."""
+    final_score_text = SMALL_FONT.render(
+        f"Final score: {final_score}", True, SCORE_COLOR, ARENA_COLOR
+    )
+    final_score_rect = final_score_text.get_rect(
+        center=(WIDTH / 2, HEIGHT / 3)
+    )
+    arena.blit(final_score_text, final_score_rect)
+
+
 def draw_grid():
     """Draw the arena grid."""
     for x in range(0, WIDTH, GRID_SIZE):
@@ -157,6 +168,7 @@ class Snake:
         # apple is also created so that a restarted game has fresh food.
         if not self.alive:
             pygame.draw.rect(arena, DEAD_HEAD_COLOR, snake.head)
+            draw_final_score(len(self.tail))
             center_prompt("Game Over", "Press to restart")
             show_grid = True
 
