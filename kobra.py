@@ -19,6 +19,7 @@
 
 import random
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import pygame
@@ -101,6 +102,17 @@ def center_prompt(title, subtitle):
     if event.key in (pygame.K_q, pygame.K_ESCAPE):
         pygame.quit()
         sys.exit()
+
+
+def save_screenshot():
+    """Save the current screen as a PNG file in the working directory."""
+    # The timestamp gives each screenshot a unique, sortable name.
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    filename = f"screenshot-{timestamp}.png"
+    try:
+        pygame.image.save(arena, filename)
+    except (pygame.error, OSError) as error:
+        print(f"Could not save screenshot: {error}", file=sys.stderr)
 
 
 def draw_grid():
@@ -257,6 +269,8 @@ while True:
                 sys.exit()
             elif event.key == pygame.K_p:
                 game_on = not game_on
+            elif event.key == pygame.K_F12:
+                save_screenshot()
             # Ignore movement keys while paused.
             elif not game_on:
                 continue
