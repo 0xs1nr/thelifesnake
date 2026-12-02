@@ -123,6 +123,15 @@ def draw_grid():
             pygame.draw.rect(arena, GRID_COLOR, rect, 1)
 
 
+def draw_score(score):
+    """Draw the current score at the top of the arena."""
+    score_surface = BIG_FONT.render(f"{score}", True, SCORE_COLOR)
+    score_rect = score_surface.get_rect(
+        center=(WIDTH / 2, HEIGHT / 20 + HEIGHT / 30)
+    )
+    arena.blit(score_surface, score_rect)
+
+
 # Game objects.
 # A snake is made of a head and a list of tail segments.
 class Snake:
@@ -235,11 +244,8 @@ class Apple:
 
 
 # Start a game.
-# Set up the score's screen position, create the objects, and wait for
-# the player to start. The main loop below will reuse these objects.
-score_rect = BIG_FONT.render("1", True, MESSAGE_COLOR).get_rect(
-    center=(WIDTH / 2, HEIGHT / 20 + HEIGHT / 30)
-)
+# Set up the pause label, create the objects, and wait for the player
+# to start. The main loop below will reuse these objects.
 pause_label = SMALL_FONT.render("Paused", True, SCORE_COLOR, ARENA_COLOR)
 pause_rect = pause_label.get_rect(center=(WIDTH // 2, HEIGHT // 2))
 
@@ -307,8 +313,7 @@ while True:
     pygame.draw.rect(arena, HEAD_COLOR, snake.head)
 
     # The tail length represents the number of apples collected.
-    score = BIG_FONT.render(f"{len(snake.tail)}", True, SCORE_COLOR)
-    arena.blit(score, score_rect)
+    draw_score(len(snake.tail))
 
     # Collecting an apple schedules growth on the next snake update.
     # A new apple then appears for the player to collect.
