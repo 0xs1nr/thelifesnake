@@ -55,7 +55,12 @@ arena = pygame.display.set_mode((WIDTH, HEIGHT))
 # Resolve assets relative to this file, so the game can be started from
 # any working directory.
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+AUDIO_DIR = ASSETS_DIR / "audio"
 FONT_PATH = ASSETS_DIR / "font" / "GetVoIP-Grotesque.ttf"
+APPLE_SOUND_1_PATH = AUDIO_DIR / "APPLE_SOUND_1.mp3"
+APPLE_SOUND_2_PATH = AUDIO_DIR / "APPLE_SOUND_2.mp3"
+APPLE_SOUND_3_PATH = AUDIO_DIR / "APPLE_SOUND_3.mp3"
+APPLE_SOUND_4_PATH = AUDIO_DIR / "APPLE_SOUND_4.mp3"
 
 # Use Pygame's default font if the bundled font is missing.
 try:
@@ -127,6 +132,42 @@ def draw_grid():
             pygame.draw.rect(arena, GRID_COLOR, rect, 1)
 
 
+# Load all sound effects files as pygame pygame.mixer.Sound objects
+# Returns a dictionary of lists of Sound objects
+def load_sounds():
+    if(pygame.mixer.get_init()):
+        apple1 = pygame.mixer.Sound(str(APPLE_SOUND_1_PATH))
+        apple2 = pygame.mixer.Sound(str(APPLE_SOUND_2_PATH))
+        apple3 = pygame.mixer.Sound(str(APPLE_SOUND_3_PATH))
+        apple4 = pygame.mixer.Sound(str(APPLE_SOUND_4_PATH))
+        return {"apple": [apple1, apple2, apple3, apple4]}
+
+    return {}
+
+
+# Play a sound from the global dictionary of sounds
+def play_sound(key, index=-1):
+    global sounds
+
+    if key in sounds:
+        sound_list = sounds[key]
+        n_sounds = len(sound_list)
+
+        # Play a random sound from the list and return its index
+        if index < 0:
+            i = random.randint(0, n_sounds-1)
+            sound_list[i].play()
+            return i
+
+        # Play the specified sound, if it exists, and returns list size
+        else:
+            if n_sounds > index:
+                sound_list[index].play()
+            return n_sounds
+    else:
+        return -1
+
+
 def draw_score(score):
     """Draw the current score at the top of the arena."""
     score_surface = BIG_FONT.render(f"{score}", True, SCORE_COLOR)
@@ -153,6 +194,7 @@ class Snake:
         self.tail = []
         self.alive = True
         self.got_apple = False
+        self.curr_apple_sound = 0
 
     def _set_random_direction(self):
         """Choose a direction with at least half the grid as clearance."""
@@ -165,6 +207,13 @@ class Snake:
             and 0 <= self.y + ymov * clearance < HEIGHT
         ]
         self.xmov, self.ymov = random.choice(safe_directions)
+
+    def get_apple(self):
+        """Update snake internal state and play a sound in a rotating manner"""
+        self.got_apple = True
+        n_apple_sounds = play_sound("apple", self.curr_apple_sound)
+        self.curr_apple_sound = (self.curr_apple_sound + 1) % n_apple_sounds
+
 
     def update(self):
         """Check collisions, restart if needed, and move the snake."""
@@ -255,6 +304,7 @@ pause_rect = pause_label.get_rect(center=(WIDTH // 2, HEIGHT // 2))
 
 draw_grid()
 
+sounds = load_sounds()
 snake = Snake()
 apple = Apple(snake)
 
@@ -319,8 +369,9 @@ while True:
 
     # Collecting an apple schedules growth on the next snake update.
     # A new apple then appears for the player to collect.
+    # A sound is played as well
     if apple.rect is not None and snake.head.colliderect(apple.rect):
-        snake.got_apple = True
+        snake.get_apple()
         apple = Apple(snake)
 
     if not game_on:
