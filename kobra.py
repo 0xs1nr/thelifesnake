@@ -19,6 +19,7 @@
 
 import random
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import pygame
@@ -61,12 +62,18 @@ APPLE_SOUND_2_PATH = AUDIO_DIR / "APPLE_SOUND_2.mp3"
 APPLE_SOUND_3_PATH = AUDIO_DIR / "APPLE_SOUND_3.mp3"
 APPLE_SOUND_4_PATH = AUDIO_DIR / "APPLE_SOUND_4.mp3"
 
-BIG_FONT = pygame.font.Font(FONT_PATH, int(WIDTH / 8))
-SMALL_FONT = pygame.font.Font(FONT_PATH, int(WIDTH / 20))
+# Use Pygame's default font if the bundled font is missing.
+try:
+    BIG_FONT = pygame.font.Font(FONT_PATH, int(WIDTH / 8))
+    SMALL_FONT = pygame.font.Font(FONT_PATH, int(WIDTH / 20))
+except FileNotFoundError:
+    BIG_FONT = pygame.font.Font(None, int(WIDTH / 8))
+    SMALL_FONT = pygame.font.Font(None, int(WIDTH / 20))
 
 pygame.display.set_caption(WINDOW_TITLE)
 
 game_on = 1
+show_grid = True
 
 
 # Helper functions.
@@ -100,6 +107,17 @@ def center_prompt(title, subtitle):
     if event.key in (pygame.K_q, pygame.K_ESCAPE):
         pygame.quit()
         sys.exit()
+
+
+def save_screenshot():
+    """Save the current screen as a PNG file in the working directory."""
+    # The timestamp gives each screenshot a unique, sortable name.
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    filename = f"screenshot-{timestamp}.png"
+    try:
+        pygame.image.save(arena, filename)
+    except (pygame.error, OSError) as error:
+        print(f"Could not save screenshot: {error}", file=sys.stderr)
 
 
 def draw_grid():
@@ -146,6 +164,15 @@ def play_sound(key, index=-1):
         return -1
 
 
+def draw_score(score):
+    """Draw the current score at the top of the arena."""
+    score_surface = BIG_FONT.render(f"{score}", True, SCORE_COLOR)
+    score_rect = score_surface.get_rect(
+        center=(WIDTH / 2, HEIGHT / 20 + HEIGHT / 30)
+    )
+    arena.blit(score_surface, score_rect)
+
+
 # Game objects.
 # A snake is made of a head and a list of tail segments.
 class Snake:
@@ -186,7 +213,7 @@ class Snake:
 
     def update(self):
         """Check collisions, restart if needed, and move the snake."""
-        global apple
+        global apple, show_grid
 
         # The head must not leave the arena. Check where the next move
         # would take it, so the snake dies at the wall, still visible.
@@ -206,6 +233,7 @@ class Snake:
         if not self.alive:
             pygame.draw.rect(arena, DEAD_HEAD_COLOR, snake.head)
             center_prompt("Game Over", "Press to restart")
+            show_grid = True
 
             # Choose a new random position and direction.
             self.x = random.randrange(2 * GRID_SIZE, WIDTH - 2 * GRID_SIZE, GRID_SIZE)
@@ -265,11 +293,10 @@ class Apple:
 
 
 # Start a game.
-# Set up the score's screen position, create the objects, and wait for
-# the player to start. The main loop below will reuse these objects.
-score_rect = BIG_FONT.render("1", True, MESSAGE_COLOR).get_rect(
-    center=(WIDTH / 2, HEIGHT / 20 + HEIGHT / 30)
-)
+# Set up the pause label, create the objects, and wait for the player
+# to start. The main loop below will reuse these objects.
+pause_label = SMALL_FONT.render("Paused", True, SCORE_COLOR, ARENA_COLOR)
+pause_rect = pause_label.get_rect(center=(WIDTH // 2, HEIGHT // 2))
 
 draw_grid()
 
@@ -298,29 +325,36 @@ while True:
                 sys.exit()
             elif event.key == pygame.K_p:
                 game_on = not game_on
+            elif event.key == pygame.K_F12:
+                save_screenshot()
             # Ignore movement keys while paused.
             elif not game_on:
                 continue
-            elif event.key == pygame.K_DOWN or event.key == pygame.K_s:
+            elif event.key == pygame.K_g:
+                show_grid = not show_grid
+            elif event.key in (
+                pygame.K_DOWN, pygame.K_s, pygame.K_KP2, pygame.K_KP5
+            ):
                 snake.ymov = 1
                 snake.xmov = 0
-            elif event.key == pygame.K_UP or event.key == pygame.K_w:
+            elif event.key in (pygame.K_UP, pygame.K_w, pygame.K_KP8):
                 snake.ymov = -1
                 snake.xmov = 0
-            elif event.key == pygame.K_RIGHT or event.key == pygame.K_d:
+            elif event.key in (pygame.K_RIGHT, pygame.K_d, pygame.K_KP6):
                 snake.ymov = 0
                 snake.xmov = 1
-            elif event.key == pygame.K_LEFT or event.key == pygame.K_a:
+            elif event.key in (pygame.K_LEFT, pygame.K_a, pygame.K_KP4):
                 snake.ymov = 0
                 snake.xmov = -1
 
-    # While paused, do not advance the snake or redraw the arena.
-    # The existing objects are still displayed below.
+    # Advance the snake only during active play.
     if game_on:
         snake.update()
-        arena.fill(ARENA_COLOR)
+
+    arena.fill(ARENA_COLOR)
+    if show_grid:
         draw_grid()
-        apple.update()
+    apple.update()
 
     # Draw tail segments first and the head last, so the head is visible.
     for square in snake.tail:
@@ -329,8 +363,7 @@ while True:
     pygame.draw.rect(arena, HEAD_COLOR, snake.head)
 
     # The tail length represents the number of apples collected.
-    score = BIG_FONT.render(f"{len(snake.tail)}", True, SCORE_COLOR)
-    arena.blit(score, score_rect)
+    draw_score(len(snake.tail))
 
     # Collecting an apple schedules growth on the next snake update.
     # A new apple then appears for the player to collect.
@@ -339,7 +372,14 @@ while True:
         snake.get_apple()
         apple = Apple(snake)
 
-    # Show this frame and limit how often the loop runs. GAME_SPEED
-    # currently controls both drawing and movement.
+    if not game_on:
+        under_pause_label = arena.subsurface(pause_rect).copy()
+        arena.blit(pause_label, pause_rect)
+
     pygame.display.update()
+    if not game_on:
+        # The next update may draw Game Over over this frame.
+        arena.blit(under_pause_label, pause_rect)
+
+    # GAME_SPEED controls both drawing and movement.
     clock.tick(GAME_SPEED)
