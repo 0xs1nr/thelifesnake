@@ -61,6 +61,7 @@ APPLE_SOUND_1_PATH = AUDIO_DIR / "APPLE_SOUND_1.mp3"
 APPLE_SOUND_2_PATH = AUDIO_DIR / "APPLE_SOUND_2.mp3"
 APPLE_SOUND_3_PATH = AUDIO_DIR / "APPLE_SOUND_3.mp3"
 APPLE_SOUND_4_PATH = AUDIO_DIR / "APPLE_SOUND_4.mp3"
+GAME_OVER_SOUND_PATH = AUDIO_DIR / "GAME_OVER_SOUND.mp3"
 
 # Use Pygame's default font if the bundled font is missing.
 try:
@@ -140,7 +141,18 @@ def load_sounds():
         apple2 = pygame.mixer.Sound(str(APPLE_SOUND_2_PATH))
         apple3 = pygame.mixer.Sound(str(APPLE_SOUND_3_PATH))
         apple4 = pygame.mixer.Sound(str(APPLE_SOUND_4_PATH))
-        return {"apple": [apple1, apple2, apple3, apple4]}
+        loaded = {"apple": [apple1, apple2, apple3, apple4]}
+
+        # The game works without the game-over sound, so a missing or
+        # unreadable file is not fatal: the key is simply left out and
+        # play_sound() ignores it.
+        try:
+            game_over = pygame.mixer.Sound(str(GAME_OVER_SOUND_PATH))
+            loaded["game_over"] = [game_over]
+        except (FileNotFoundError, pygame.error) as error:
+            print(f"Could not load game-over sound: {error}", file=sys.stderr)
+
+        return loaded
 
     return {}
 
@@ -166,6 +178,14 @@ def play_sound(key, index=-1):
             return n_sounds
     else:
         return -1
+
+
+# Stop every sound of a key in the global dictionary of sounds
+def stop_sound(key):
+    global sounds
+
+    for sound in sounds.get(key, []):
+        sound.stop()
 
 
 def draw_score(score):
@@ -235,8 +255,14 @@ class Snake:
         # Starting over here keeps the same Snake object in use. A new
         # apple is also created so that a restarted game has fresh food.
         if not self.alive:
+            # Play the game-over sound once. It keeps playing while the
+            # prompt below waits for a key, and is not triggered again.
+            play_sound("game_over")
             pygame.draw.rect(arena, DEAD_HEAD_COLOR, snake.head)
             center_prompt("Game Over", "Press to restart")
+
+            # The player left the Game Over screen: cut the sound at once.
+            stop_sound("game_over")
             show_grid = True
 
             # Choose a new random position and direction.
