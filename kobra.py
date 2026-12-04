@@ -269,25 +269,37 @@ class Snake:
             self.head.y += self.ymov * GRID_SIZE
 
 
+def choose_apple_position(snake):
+    """Return a random free cell for a new apple, or None if none is left.
+
+    A free cell is a grid cell inside the arena that is not occupied by
+    the snake's head or tail. It is returned as the (x, y) coordinates of
+    its top-left corner.
+    """
+    occupied_cells = {(snake.head.x, snake.head.y)}
+    occupied_cells.update(
+        (segment.x, segment.y) for segment in snake.tail
+    )
+    available_cells = [
+        (x, y)
+        for x in range(0, WIDTH, GRID_SIZE)
+        for y in range(0, HEIGHT, GRID_SIZE)
+        if (x, y) not in occupied_cells
+    ]
+
+    if not available_cells:
+        return None
+    return random.choice(available_cells)
+
+
 class Apple:
     """Represent an apple in the arena."""
 
     def __init__(self, snake):
-        # Choose from valid grid cells not occupied by the snake.
-        occupied_cells = {(snake.head.x, snake.head.y)}
-        occupied_cells.update(
-            (segment.x, segment.y) for segment in snake.tail
-        )
-        available_cells = [
-            (x, y)
-            for x in range(0, WIDTH, GRID_SIZE)
-            for y in range(0, HEIGHT, GRID_SIZE)
-            if (x, y) not in occupied_cells
-        ]
-
         self.rect = None
-        if available_cells:
-            x, y = random.choice(available_cells)
+        position = choose_apple_position(snake)
+        if position is not None:
+            x, y = position
             self.rect = pygame.Rect(x, y, GRID_SIZE, GRID_SIZE)
 
     def update(self):
