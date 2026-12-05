@@ -421,6 +421,7 @@ while True:
         apple = Apple(snake)
         if apple.rect is None:
             center_prompt("You Win!", "Press to restart")
+            show_grid = True
             snake = Snake()
             apple = Apple(snake)
 
