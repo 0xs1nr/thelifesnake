@@ -7,7 +7,14 @@ Requirements
 ------------
 
 - Python 3
-- Pygame (https://www.pygame.org)
+- pygame-ce, the Pygame Community Edition (https://pyga.me)
+
+The Python packages the game depends on are recorded in
+[`requirements.txt`](../requirements.txt).
+
+pygame-ce replaces the original `pygame` package and cannot be installed
+alongside it. If `pygame` is already installed in your environment, run
+`python -m pip uninstall pygame` before installing the requirements.
 
 Setup and Running
 -----------------
@@ -21,7 +28,7 @@ On Linux/macOS:
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install pygame
+python -m pip install -r requirements.txt
 python kobra.py
 ```
 
@@ -30,7 +37,7 @@ On Windows (PowerShell):
 ```powershell
 python -m venv .venv
 .venv\\Scripts\\Activate.ps1
-python -m pip install pygame
+python -m pip install -r requirements.txt
 python kobra.py
 ```
 
@@ -54,8 +61,12 @@ left for a new apple, you win!
 Controls
 --------
 
-- **Arrow keys or WASD:** Steer the snake.
-- **P:** Pause or resume the game.
+- **Arrow keys, WASD, or the numeric keypad:** Steer the snake. On the
+  keypad, use 8 (up), 4 (left), 6 (right), and 2 or 5 (down).
+- **P:** Pause or resume the game. A `Paused` label appears over the arena
+  until play resumes.
+- **F12:** Save a screenshot of the game as a PNG file in the current
+  directory.
 - **Q or Escape:** Quit the game.
 
 At the start and Game Over screens, press any key other than Q or Escape
