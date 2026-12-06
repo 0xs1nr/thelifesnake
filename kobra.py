@@ -361,7 +361,7 @@ draw_grid()
 sounds = load_sounds()
 snake = Snake()
 apple = Apple(snake)
-high_score = 67
+high_score = 0
 
 center_prompt(WINDOW_TITLE, "Press to start")
 
