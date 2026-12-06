@@ -65,6 +65,8 @@ Controls
   keypad, use 8 (up), 4 (left), 6 (right), and 2 or 5 (down).
 - **P:** Pause or resume the game. A `Paused` label appears over the arena
   until play resumes.
+- **G:** Show or hide the background grid. It does nothing while the game is
+  paused, and the grid is shown again when a new game starts.
 - **F12:** Save a screenshot of the game as a PNG file in the current
   directory.
 - **Q or Escape:** Quit the game.
