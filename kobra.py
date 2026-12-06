@@ -198,7 +198,7 @@ def draw_score(score):
     arena.blit(score_surface, score_rect)
 
 def draw_high_score(high_score):
-    """Draw the session high score in the lower left conner."""
+    """Draw the session high score in the lower left corner."""
     high_score_surface = SMALL_FONT.render(f"HIGH SCORE {high_score}", True, HIGH_SCORE_COLOR)
     high_score_rect = high_score_surface.get_rect(
         bottomleft=(WIDTH / 32, HEIGHT * 0.97)
@@ -422,7 +422,7 @@ while True:
     # The tail length represents the number of apples collected.
     draw_score(len(snake.tail))
 
-    # Compare the current score and the session high score and draw it in the lower left conner
+    # Compare the current score and the session high score and draw it in the lower left corner
     high_score = max(high_score, len(snake.tail))
     draw_high_score(high_score)
 
