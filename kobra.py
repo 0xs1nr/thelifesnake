@@ -38,6 +38,7 @@ APPLE_COLOR = "#aa0000"
 ARENA_COLOR = "#202020"
 GRID_COLOR = "#3c3c3b"
 SCORE_COLOR = "#ffffff"
+HIGH_SCORE_COLOR = "#808080"
 MESSAGE_COLOR = "#808080"
 
 WINDOW_TITLE = "KobraPy"
@@ -62,6 +63,7 @@ APPLE_SOUND_2_PATH = AUDIO_DIR / "APPLE_SOUND_2.mp3"
 APPLE_SOUND_3_PATH = AUDIO_DIR / "APPLE_SOUND_3.mp3"
 APPLE_SOUND_4_PATH = AUDIO_DIR / "APPLE_SOUND_4.mp3"
 GAME_OVER_SOUND_PATH = AUDIO_DIR / "GAME_OVER_SOUND.mp3"
+SCREENSHOT_DIR = Path(__file__).resolve().parent / "screenshots"
 
 # Use Pygame's default font if the bundled font is missing.
 try:
@@ -73,7 +75,7 @@ except FileNotFoundError:
 
 pygame.display.set_caption(WINDOW_TITLE)
 
-game_on = 1
+game_on = True
 show_grid = True
 games_played = 0  # Number of games finished since the program started.
 
@@ -116,11 +118,12 @@ def center_prompt(title, subtitle):
 
 
 def save_screenshot():
-    """Save the current screen as a PNG file in the working directory."""
+    """Save the current screen as a PNG file in SCREENSHOT_DIR."""
     # The timestamp gives each screenshot a unique, sortable name.
     timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    filename = f"screenshot-{timestamp}.png"
+    filename = SCREENSHOT_DIR / f"screenshot-{timestamp}.png"
     try:
+        SCREENSHOT_DIR.mkdir(exist_ok=True)
         pygame.image.save(arena, filename)
     except (pygame.error, OSError) as error:
         print(f"Could not save screenshot: {error}", file=sys.stderr)
@@ -208,6 +211,13 @@ def draw_score(score):
     )
     arena.blit(score_surface, score_rect)
 
+def draw_high_score(high_score):
+    """Draw the session high score in the lower left corner."""
+    high_score_surface = SMALL_FONT.render(f"HIGH SCORE {high_score}", True, HIGH_SCORE_COLOR)
+    high_score_rect = high_score_surface.get_rect(
+        bottomleft=(WIDTH / 32, HEIGHT * 0.97)
+    )
+    arena.blit(high_score_surface, high_score_rect)
 
 # Game objects.
 # A snake is made of a head and a list of tail segments.
@@ -263,6 +273,14 @@ class Snake:
         for square in self.tail:
             if self.head.x == square.x and self.head.y == square.y:
                 self.alive = False
+
+        # Moving back onto the first tail segment is also a self-collision.
+        # Otherwise, a one-segment tail would just swap places with the head.
+        next_head = self.head.move(
+            self.xmov * GRID_SIZE, self.ymov * GRID_SIZE
+        )
+        if self.tail and next_head == self.tail[0]:
+            self.alive = False
 
         # Starting over here keeps the same Snake object in use. A new
         # apple is also created so that a restarted game has fresh food.
@@ -360,6 +378,7 @@ draw_grid()
 sounds = load_sounds()
 snake = Snake()
 apple = Apple(snake)
+high_score = 0
 
 center_prompt(WINDOW_TITLE, "Press to start")
 
@@ -420,12 +439,21 @@ while True:
     # The tail length represents the number of apples collected.
     draw_score(len(snake.tail))
 
+    # Compare the current score and the session high score and draw it in the lower left corner
+    high_score = max(high_score, len(snake.tail))
+    draw_high_score(high_score)
+
     # Collecting an apple schedules growth on the next snake update.
     # A new apple then appears for the player to collect.
     # A sound is played as well
     if apple.rect is not None and snake.head.colliderect(apple.rect):
         snake.get_apple()
         apple = Apple(snake)
+        if apple.rect is None:
+            center_prompt("You Win!", "Press to restart")
+            show_grid = True
+            snake = Snake()
+            apple = Apple(snake)
 
     if not game_on:
         under_pause_label = arena.subsurface(pause_rect).copy()
