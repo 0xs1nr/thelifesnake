@@ -201,7 +201,7 @@ def draw_high_score(high_score):
     """Draw the session high score in the lower left conner."""
     high_score_surface = SMALL_FONT.render(f"HIGH SCORE {high_score}", True, HIGH_SCORE_COLOR)
     high_score_rect = high_score_surface.get_rect(
-        bottomleft=(WIDTH / 32, HEIGHT * 0.98)
+        bottomleft=(WIDTH / 32, HEIGHT * 0.97)
     )
     arena.blit(high_score_surface, high_score_rect)
 
@@ -361,7 +361,7 @@ draw_grid()
 sounds = load_sounds()
 snake = Snake()
 apple = Apple(snake)
-high_score = 0
+high_score = 67
 
 center_prompt(WINDOW_TITLE, "Press to start")
 
