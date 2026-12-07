@@ -70,7 +70,10 @@ Controls
 - **G:** Show or hide the background grid. It does nothing while the game is
   paused, and the grid is shown again when a new game starts.
 - **F12:** Save a screenshot of the game as a PNG file in the `screenshots`
-  directory next to `kobra.py`, which is created if needed.
+  directory next to `kobra.py`, which is created if needed. During gameplay
+  or pause, a successful save shows `Screenshot saved` for about two seconds.
+  Pressing F12 again restarts the timer after a successful save. The message
+  disappears even while paused and is not included in screenshots.
 - **Q or Escape:** Quit the game.
 
 At the start and Game Over screens, press any key other than Q or Escape
