@@ -388,7 +388,7 @@ class Snake:
             pygame.draw.rect(arena, DEAD_HEAD_COLOR, snake.head)
             draw_final_score(len(self.tail))
             key = center_prompt(
-                    "Game Over", "Press to restart", "Press M for menu"
+                    "Game Over", "Press to restart", "Press TAB for menu"
             )
 
             # The player left the Game Over screen: cut the sound at once.
@@ -406,9 +406,9 @@ class Snake:
 
             apple = Apple(self)
 
-            # M goes back to the Title Screen, where the difficulty can
+            # TAB goes back to the Title Screen, where the difficulty can
             # be changed. Any other key restarts right away.
-            if key == pygame.K_m:
+            if key == pygame.K_TAB:
                 title_screen()
 
         # To make the tail follow, remember where the head was before
@@ -503,7 +503,7 @@ while True:
                 game_on = not game_on
             elif event.key == pygame.K_F12:
                 save_screenshot()
-            elif event.key == pygame.K_m:
+            elif event.key == pygame.K_TAB:
                 # Abandon the current game and go back to the Title
                 # Screen (works while paused too). The difficulty chosen
                 # in Options is applied to the new game.
