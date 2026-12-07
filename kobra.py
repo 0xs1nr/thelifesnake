@@ -87,6 +87,10 @@ games_played = 0  # Number of games finished since the program started.
 # it is kept after a Game Over and restart. Closing the game resets it.
 difficulty_index = DEFAULT_DIFFICULTY
 
+# Index into DIFFICULTIES. It is only changed in the Options screen, so
+# it is kept after a Game Over and restart. Closing the game resets it.
+difficulty_index = DEFAULT_DIFFICULTY
+
 
 # Helper functions.
 # These functions handle reusable game actions and screen drawing.
