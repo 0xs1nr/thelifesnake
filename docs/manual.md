@@ -53,6 +53,8 @@ random unoccupied grid positions within the arena. Each apple increases your
 score and makes the snake grow longer.
 
 A high score shows up in each session, so you can always try to improve at each play!
+The snake's current movement direction (`UP`, `DOWN`, `LEFT`, or `RIGHT`) is
+also displayed in the lower right corner and updates as you steer.
 
 But beware! The arena borders are electrified, and the snake is poisonous to
 itself. Hitting a wall or biting its own tail ends the game.
