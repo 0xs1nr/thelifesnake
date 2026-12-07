@@ -230,7 +230,7 @@ def draw_direction(snake):
     }
     direction_text = direction_map.get((snake.xmov, snake.ymov), "")
     direction_surface = SMALL_FONT.render(
-        f"DIR {direction_text}", True, HIGH_SCORE_COLOR
+        f"{direction_text}", True, HIGH_SCORE_COLOR
     )
     direction_rect = direction_surface.get_rect(
         bottomright=(WIDTH - WIDTH / 32, HEIGHT * 0.97)
@@ -467,7 +467,7 @@ while True:
     high_score = max(high_score, len(snake.tail))
     draw_high_score(high_score)
     draw_direction(snake)
-    
+
     # Collecting an apple schedules growth on the next snake update.
     # A new apple then appears for the player to collect.
     # A sound is played as well
