@@ -53,14 +53,14 @@ random unoccupied grid positions within the arena. Each apple increases your
 score and makes the snake grow longer.
 
 A high score shows up in each session, so you can always try to improve at each play!
+The snake's current movement direction (`UP`, `DOWN`, `LEFT`, or `RIGHT`) is
+also displayed in the lower right corner and updates as you steer.
 
 But beware! The arena borders are electrified, and the snake is poisonous to
 itself. Hitting a wall or biting its own tail ends the game.
 
-The goal is to fill the whole arena with the snake. When no free cell is
-left for a new apple, you win!
-
-
+The goal is simple: eat as many apples as you can. When the game ends, the
+Game Over screen shows your final score.
 
 Controls
 --------
@@ -72,7 +72,10 @@ Controls
 - **G:** Show or hide the background grid. It does nothing while the game is
   paused, and the grid is shown again when a new game starts.
 - **F12:** Save a screenshot of the game as a PNG file in the `screenshots`
-  directory next to `kobra.py`, which is created if needed.
+  directory next to `kobra.py`, which is created if needed. During gameplay
+  or pause, a successful save shows `Screenshot saved` for about two seconds.
+  Pressing F12 again restarts the timer after a successful save. The message
+  disappears even while paused and is not included in screenshots.
 - **Q or Escape:** Quit the game.
 
 At the start and Game Over screens, press any key other than Q or Escape

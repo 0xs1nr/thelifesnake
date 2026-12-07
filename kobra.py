@@ -40,9 +40,13 @@ GRID_COLOR = "#3c3c3b"
 SCORE_COLOR = "#ffffff"
 HIGH_SCORE_COLOR = "#808080"
 MESSAGE_COLOR = "#808080"
+SELECTED_COLOR = "#00ff00"  # Marks the chosen difficulty in the menus.
 
 WINDOW_TITLE = "KobraPy"
-GAME_SPEED = 7  # Game-loop iterations per second.
+
+# Difficulty options: (label, game-loop iterations per second).
+DIFFICULTIES = (("Easy", 5), ("Medium", 7), ("Hard", 9))
+DEFAULT_DIFFICULTY = 1  # Index of "Medium".
 
 
 # Set up Pygame.
@@ -79,6 +83,10 @@ game_on = True
 show_grid = True
 games_played = 0  # Number of games finished since the program started.
 
+# Index into DIFFICULTIES. It is only changed in the Options screen, so
+# it is kept after a Game Over and restart. Closing the game resets it.
+difficulty_index = DEFAULT_DIFFICULTY
+
 
 # Helper functions.
 # These functions handle reusable game actions and screen drawing.
@@ -88,7 +96,7 @@ def quit_game():
     sys.exit()
 
 
-def center_prompt(title, subtitle):
+def center_prompt(title, subtitle, hint=None):
     """Display a prompt and wait for a key or quit event."""
     center_title = BIG_FONT.render(title, True, MESSAGE_COLOR)
     center_title_rect = center_title.get_rect(
@@ -101,6 +109,13 @@ def center_prompt(title, subtitle):
         center=(WIDTH / 2, HEIGHT * 2 / 3)
     )
     arena.blit(center_subtitle, center_subtitle_rect)
+
+    if hint:
+        center_hint = SMALL_FONT.render(hint, True, MESSAGE_COLOR)
+        center_hint_rect = center_hint.get_rect(
+            center=(WIDTH / 2, HEIGHT * 3 / 4)
+        )
+        arena.blit(center_hint, center_hint_rect)
 
     pygame.display.update()
 
@@ -116,9 +131,92 @@ def center_prompt(title, subtitle):
     if event.key in (pygame.K_q, pygame.K_ESCAPE):
         quit_game()
 
+    return event.key
+
+
+def draw_menu(title, options, cursor, chosen=None):
+    """Draw a menu screen.
+
+    The option under the cursor is shown between "> <" markers. The
+    option whose index is `chosen` is shown in SELECTED_COLOR.
+    """
+    arena.fill(ARENA_COLOR)
+
+    title_surface = BIG_FONT.render(title, True, MESSAGE_COLOR)
+    arena.blit(title_surface, title_surface.get_rect(center=(WIDTH / 2, HEIGHT / 4)))
+
+    for index, label in enumerate(options):
+        if index == chosen:
+            color = SELECTED_COLOR
+        elif index == cursor:
+            color = SCORE_COLOR
+        else:
+            color = MESSAGE_COLOR
+
+        text = f"> {label} <" if index == cursor else label
+        surface = SMALL_FONT.render(text, True, color)
+        rect = surface.get_rect(center=(WIDTH / 2, HEIGHT / 2 + index * HEIGHT / 10))
+        arena.blit(surface, rect)
+
+    pygame.display.update()
+
+
+def run_menu(title, options, cursor=0, chosen=None):
+    """Show a menu and return the index of the option confirmed with Enter.
+
+    Navigate with W/S or the Up/Down arrows. Q (or Esc) quits the game.
+    """
+    draw_menu(title, options, cursor, chosen)
+
+    while True:
+        event = pygame.event.wait()
+
+        if event.type == pygame.QUIT:
+            quit_game()
+
+        if event.type == pygame.KEYDOWN:
+            if event.key in (pygame.K_q, pygame.K_ESCAPE):
+                quit_game()
+            elif event.key in (pygame.K_UP, pygame.K_w, pygame.K_KP8):
+                cursor = (cursor - 1) % len(options)
+            elif event.key in (pygame.K_DOWN, pygame.K_s, pygame.K_KP2):
+                cursor = (cursor + 1) % len(options)
+            elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                return cursor
+
+        # Redraw after any event, so the screen also recovers from
+        # being covered by another window.
+        draw_menu(title, options, cursor, chosen)
+
+
+def options_screen():
+    """Let the player choose the difficulty, or go back."""
+    global difficulty_index
+
+    labels = [label for label, _ in DIFFICULTIES] + ["Back"]
+    back_index = len(DIFFICULTIES)
+    cursor = difficulty_index
+
+    while True:
+        choice = run_menu("Options", labels, cursor, difficulty_index)
+        if choice == back_index:
+            return
+        difficulty_index = choice
+        cursor = choice
+
+
+def title_screen():
+    """Show the Title Screen. Return when the player selects Start."""
+    cursor = 0
+    while True:
+        choice = run_menu(WINDOW_TITLE, ["Start", "Options"], cursor)
+        if choice == 0:
+            return
+        options_screen()
+        cursor = 1
 
 def save_screenshot():
-    """Save the current screen as a PNG file in SCREENSHOT_DIR."""
+    """Save the current screen and return whether it succeeded."""
     # The timestamp gives each screenshot a unique, sortable name.
     timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     filename = SCREENSHOT_DIR / f"screenshot-{timestamp}.png"
@@ -127,6 +225,19 @@ def save_screenshot():
         pygame.image.save(arena, filename)
     except (pygame.error, OSError) as error:
         print(f"Could not save screenshot: {error}", file=sys.stderr)
+        return False
+    return True
+
+
+def draw_final_score(final_score):
+    """Draw the final score above the Game Over title."""
+    final_score_text = SMALL_FONT.render(
+        f"Final score: {final_score}", True, SCORE_COLOR, ARENA_COLOR
+    )
+    final_score_rect = final_score_text.get_rect(
+        center=(WIDTH / 2, HEIGHT / 3)
+    )
+    arena.blit(final_score_text, final_score_rect)
 
 
 def draw_grid():
@@ -219,6 +330,23 @@ def draw_high_score(high_score):
     )
     arena.blit(high_score_surface, high_score_rect)
 
+def draw_direction(snake):
+    """Draw the snake's current movement direction in the lower right corner."""
+    direction_map = {
+        (0, -1): "UP",
+        (0, 1): "DOWN",
+        (-1, 0): "LEFT",
+        (1, 0): "RIGHT",
+    }
+    direction_text = direction_map.get((snake.xmov, snake.ymov), "")
+    direction_surface = SMALL_FONT.render(
+        f"{direction_text}", True, HIGH_SCORE_COLOR
+    )
+    direction_rect = direction_surface.get_rect(
+        bottomright=(WIDTH - WIDTH / 32, HEIGHT * 0.97)
+    )
+    arena.blit(direction_surface, direction_rect)
+
 # Game objects.
 # A snake is made of a head and a list of tail segments.
 class Snake:
@@ -292,7 +420,10 @@ class Snake:
             # Play the game-over sound once. It keeps playing while the
             # prompt below waits for a key, and is not triggered again.
             play_sound("game_over")
-            center_prompt("Game Over", "Press to restart")
+            draw_final_score(len(self.tail))
+            key = center_prompt(
+                    "Game Over", "Press to restart", "Press TAB for menu"
+            )
 
             # The player left the Game Over screen: cut the sound at once.
             stop_sound("game_over")
@@ -308,6 +439,11 @@ class Snake:
             self.got_apple = False
 
             apple = Apple(self)
+
+            # TAB goes back to the Title Screen, where the difficulty can
+            # be changed. Any other key restarts right away.
+            if key == pygame.K_TAB:
+                title_screen()
 
         # To make the tail follow, remember where the head was before
         # moving it. Normally the last tail segment is then removed, so
@@ -372,15 +508,20 @@ class Apple:
 # to start. The main loop below will reuse these objects.
 pause_label = SMALL_FONT.render("Paused", True, SCORE_COLOR, ARENA_COLOR)
 pause_rect = pause_label.get_rect(center=(WIDTH // 2, HEIGHT // 2))
+screenshot_label = SMALL_FONT.render(
+    "Screenshot saved", True, SCORE_COLOR, ARENA_COLOR
+)
+screenshot_rect = screenshot_label.get_rect(midtop=(WIDTH // 2, HEIGHT // 5))
+screenshot_notice_until = 0
+
 
 draw_grid()
-
 sounds = load_sounds()
 snake = Snake()
 apple = Apple(snake)
 high_score = 0
 
-center_prompt(WINDOW_TITLE, "Press to start")
+title_screen()
 
 
 # Main game loop.
@@ -400,7 +541,21 @@ while True:
             elif event.key == pygame.K_p:
                 game_on = not game_on
             elif event.key == pygame.K_F12:
-                save_screenshot()
+                if save_screenshot():
+                    screenshot_notice_until = pygame.time.get_ticks() + 2000
+                else:
+                    screenshot_notice_until = 0
+            elif event.key == pygame.K_TAB:
+                # Abandon the current game and go back to the Title
+                # Screen (works while paused too). The difficulty chosen
+                # in Options is applied to the new game.
+                game_on = 1
+                snake = Snake()
+                apple = Apple(snake)
+                title_screen()
+                # Drop events queued for the old game.
+                break
+            
             # Ignore movement keys while paused.
             elif not game_on:
                 continue
@@ -442,6 +597,7 @@ while True:
     # Compare the current score and the session high score and draw it in the lower left corner
     high_score = max(high_score, len(snake.tail))
     draw_high_score(high_score)
+    draw_direction(snake)
 
     # Collecting an apple schedules growth on the next snake update.
     # A new apple then appears for the player to collect.
@@ -459,10 +615,18 @@ while True:
         under_pause_label = arena.subsurface(pause_rect).copy()
         arena.blit(pause_label, pause_rect)
 
+    under_screenshot_label = None
+    if pygame.time.get_ticks() < screenshot_notice_until:
+        under_screenshot_label = arena.subsurface(screenshot_rect).copy()
+        arena.blit(screenshot_label, screenshot_rect)
+
     pygame.display.update()
+    if under_screenshot_label is not None:
+        # Keep the notice out of subsequent screenshots and prompt screens.
+        arena.blit(under_screenshot_label, screenshot_rect)
     if not game_on:
         # The next update may draw Game Over over this frame.
         arena.blit(under_pause_label, pause_rect)
 
-    # GAME_SPEED controls both drawing and movement.
-    clock.tick(GAME_SPEED)
+    # The selected difficulty controls both drawing and movement.
+    clock.tick(DIFFICULTIES[difficulty_index][1])
