@@ -117,7 +117,7 @@ def center_prompt(title, subtitle):
 
 
 def save_screenshot():
-    """Save the current screen as a PNG file in SCREENSHOT_DIR."""
+    """Save the current screen and return whether it succeeded."""
     # The timestamp gives each screenshot a unique, sortable name.
     timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     filename = SCREENSHOT_DIR / f"screenshot-{timestamp}.png"
@@ -126,6 +126,8 @@ def save_screenshot():
         pygame.image.save(arena, filename)
     except (pygame.error, OSError) as error:
         print(f"Could not save screenshot: {error}", file=sys.stderr)
+        return False
+    return True
 
 
 def draw_final_score(final_score):
@@ -369,6 +371,11 @@ class Apple:
 # to start. The main loop below will reuse these objects.
 pause_label = SMALL_FONT.render("Paused", True, SCORE_COLOR, ARENA_COLOR)
 pause_rect = pause_label.get_rect(center=(WIDTH // 2, HEIGHT // 2))
+screenshot_label = SMALL_FONT.render(
+    "Screenshot saved", True, SCORE_COLOR, ARENA_COLOR
+)
+screenshot_rect = screenshot_label.get_rect(midtop=(WIDTH // 2, HEIGHT // 5))
+screenshot_notice_until = 0
 
 draw_grid()
 
@@ -397,7 +404,10 @@ while True:
             elif event.key == pygame.K_p:
                 game_on = not game_on
             elif event.key == pygame.K_F12:
-                save_screenshot()
+                if save_screenshot():
+                    screenshot_notice_until = pygame.time.get_ticks() + 2000
+                else:
+                    screenshot_notice_until = 0
             # Ignore movement keys while paused.
             elif not game_on:
                 continue
@@ -456,7 +466,15 @@ while True:
         under_pause_label = arena.subsurface(pause_rect).copy()
         arena.blit(pause_label, pause_rect)
 
+    under_screenshot_label = None
+    if pygame.time.get_ticks() < screenshot_notice_until:
+        under_screenshot_label = arena.subsurface(screenshot_rect).copy()
+        arena.blit(screenshot_label, screenshot_rect)
+
     pygame.display.update()
+    if under_screenshot_label is not None:
+        # Keep the notice out of subsequent screenshots and prompt screens.
+        arena.blit(under_screenshot_label, screenshot_rect)
     if not game_on:
         # The next update may draw Game Over over this frame.
         arena.blit(under_pause_label, pause_rect)
