@@ -318,6 +318,23 @@ def draw_high_score(high_score):
     )
     arena.blit(high_score_surface, high_score_rect)
 
+def draw_direction(snake):
+    """Draw the snake's current movement direction in the lower right corner."""
+    direction_map = {
+        (0, -1): "UP",
+        (0, 1): "DOWN",
+        (-1, 0): "LEFT",
+        (1, 0): "RIGHT",
+    }
+    direction_text = direction_map.get((snake.xmov, snake.ymov), "")
+    direction_surface = SMALL_FONT.render(
+        f"{direction_text}", True, HIGH_SCORE_COLOR
+    )
+    direction_rect = direction_surface.get_rect(
+        bottomright=(WIDTH - WIDTH / 32, HEIGHT * 0.97)
+    )
+    arena.blit(direction_surface, direction_rect)
+
 # Game objects.
 # A snake is made of a head and a list of tail segments.
 class Snake:
@@ -565,6 +582,7 @@ while True:
     # Compare the current score and the session high score and draw it in the lower left corner
     high_score = max(high_score, len(snake.tail))
     draw_high_score(high_score)
+    draw_direction(snake)
 
     # Collecting an apple schedules growth on the next snake update.
     # A new apple then appears for the player to collect.
