@@ -140,7 +140,7 @@ def draw_grid():
 def draw_games_played(count):
     """Draw how many games have finished in this session."""
     games_played_text = SMALL_FONT.render(
-        f"Games played: {count}", True, SCORE_COLOR, ARENA_COLOR
+        f"Games played: {count}", True, SCORE_COLOR
     )
     games_played_rect = games_played_text.get_rect(
         center=(WIDTH / 2, HEIGHT / 5)
@@ -285,13 +285,13 @@ class Snake:
         # Starting over here keeps the same Snake object in use. A new
         # apple is also created so that a restarted game has fresh food.
         if not self.alive:
+            pygame.draw.rect(arena, DEAD_HEAD_COLOR, snake.head)
             # Count this finished game and show the total on the Game Over screen.
             games_played += 1
             draw_games_played(games_played)
             # Play the game-over sound once. It keeps playing while the
             # prompt below waits for a key, and is not triggered again.
             play_sound("game_over")
-            pygame.draw.rect(arena, DEAD_HEAD_COLOR, snake.head)
             center_prompt("Game Over", "Press to restart")
 
             # The player left the Game Over screen: cut the sound at once.
