@@ -39,10 +39,14 @@ ARENA_COLOR = "#202020"
 GRID_COLOR = "#3c3c3b"
 SCORE_COLOR = "#ffffff"
 HIGH_SCORE_COLOR = "#808080"
+COIN_COLOR = "#ffd700"
 MESSAGE_COLOR = "#808080"
 SELECTED_COLOR = "#00ff00"  # Marks the chosen difficulty in the menus.
 
 WINDOW_TITLE = "KobraPy"
+SKIN_ROLL_COST = 5
+ROULETTE_STEPS = 14
+RAINBOW_CHANCE = 0.10
 
 # Difficulty options: (label, game-loop iterations per second).
 DIFFICULTIES = (("Easy", 5), ("Medium", 7), ("Hard", 9))
@@ -318,6 +322,128 @@ def draw_high_score(high_score):
     )
     arena.blit(high_score_surface, high_score_rect)
 
+
+def draw_coins(coins):
+    """Draw the session coin count in the lower right corner."""
+    coins_surface = SMALL_FONT.render(f"COINS {coins}", True, COIN_COLOR)
+    coins_rect = coins_surface.get_rect(
+        bottomright=(WIDTH * 31 / 32, HEIGHT * 0.97)
+    )
+    arena.blit(coins_surface, coins_rect)
+
+
+def get_rainbow_colors(offset=0):
+    """Return an animated (head, tail) rainbow color pair."""
+    hue = (pygame.time.get_ticks() / 8 + offset) % 360
+    tail = pygame.Color(0)
+    tail.hsva = (hue, 90, 100, 100)
+    head = pygame.Color(0)
+    head.hsva = (hue, 90, 75, 100)
+    return head, tail
+
+
+def generate_random_skin():
+    """Generate a random visible hex color pair or the rare rainbow skin."""
+    if random.random() < RAINBOW_CHANCE:
+        return "rainbow", "rainbow"
+
+    r = random.randint(60, 255)
+    g = random.randint(60, 255)
+    b = random.randint(60, 255)
+    tail = f"#{r:02x}{g:02x}{b:02x}"
+    head = f"#{max(0, r - 45):02x}{max(0, g - 45):02x}{max(0, b - 45):02x}"
+    return head, tail
+
+
+def roll_skin():
+    """Start a simple color-cycling roulette to roll a random skin."""
+    global coins, pause_message, roulette_skins, roulette_step, roulette_next_ms
+
+    if roulette_skins:
+        return
+
+    if coins < SKIN_ROLL_COST:
+        pause_message = f"Need {SKIN_ROLL_COST} coins!"
+        return
+
+    coins -= SKIN_ROLL_COST
+    roulette_skins = [generate_random_skin() for _ in range(ROULETTE_STEPS)]
+    roulette_step = 0
+    roulette_next_ms = pygame.time.get_ticks()
+    pause_message = ""
+
+
+def finish_roulette_if_spinning():
+    """Apply the final rolled skin immediately if the pause menu closes."""
+    global head_color, tail_color, roulette_skins
+
+    if roulette_skins:
+        head_color, tail_color = roulette_skins[-1]
+        roulette_skins = []
+
+
+def update_roulette():
+    """Step through rolled colors with a slowing delay."""
+    global head_color, tail_color, pause_message, roulette_skins, roulette_step, roulette_next_ms
+
+    if not roulette_skins:
+        return
+
+    now = pygame.time.get_ticks()
+    if now < roulette_next_ms:
+        return
+
+    head_color, tail_color = roulette_skins[roulette_step]
+    roulette_step += 1
+
+    if roulette_step >= len(roulette_skins):
+        roulette_skins = []
+        skin_name = "RAINBOW" if tail_color == "rainbow" else tail_color.upper()
+        pause_message = f"New skin: {skin_name}"
+    else:
+        roulette_next_ms = now + 40 + roulette_step * 12
+
+
+def draw_pause_menu():
+    """Draw a minimal pause overlay with the skin roulette."""
+    update_roulette()
+
+    overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+    overlay.fill((0, 0, 0, 180))
+    arena.blit(overlay, (0, 0))
+
+    title = BIG_FONT.render("PAUSED", True, SCORE_COLOR)
+    arena.blit(title, title.get_rect(center=(WIDTH / 2, HEIGHT * 0.22)))
+
+    coin_label = SMALL_FONT.render(f"Coins: {coins}", True, COIN_COLOR)
+    arena.blit(coin_label, coin_label.get_rect(center=(WIDTH / 2, HEIGHT * 0.34)))
+
+    preview_rect = pygame.Rect(WIDTH // 2 - 24, int(HEIGHT * 0.41), 48, 48)
+    if tail_color == "rainbow":
+        pygame.draw.rect(arena, get_rainbow_colors()[1], preview_rect)
+    else:
+        pygame.draw.rect(arena, tail_color, preview_rect)
+    pygame.draw.rect(arena, SCORE_COLOR, preview_rect, 2)
+
+    skin_name = "RAINBOW" if tail_color == "rainbow" else tail_color.upper()
+    skin_label = SMALL_FONT.render(skin_name, True, SCORE_COLOR)
+    arena.blit(skin_label, skin_label.get_rect(center=(WIDTH / 2, HEIGHT * 0.52)))
+
+    roll_text = "Rolling..." if roulette_skins else f"[SPACE] Roll Skin ({SKIN_ROLL_COST} coins)"
+    roll_color = COIN_COLOR if coins >= SKIN_ROLL_COST or roulette_skins else MESSAGE_COLOR
+    roll_label = SMALL_FONT.render(roll_text, True, roll_color)
+    arena.blit(roll_label, roll_label.get_rect(center=(WIDTH / 2, HEIGHT * 0.61)))
+
+    if pause_message:
+        msg_color = COIN_COLOR if pause_message.startswith("New skin") else "#ff6b6b"
+        msg = SMALL_FONT.render(pause_message, True, msg_color)
+        arena.blit(msg, msg.get_rect(center=(WIDTH / 2, HEIGHT * 0.70)))
+
+    controls = SMALL_FONT.render(
+        "P: Resume  |  TAB: Menu  |  Q: Quit", True, MESSAGE_COLOR
+    )
+    arena.blit(controls, controls.get_rect(center=(WIDTH / 2, HEIGHT * 0.82)))
+
 # Game objects.
 # A snake is made of a head and a list of tail segments.
 class Snake:
@@ -488,6 +614,13 @@ sounds = load_sounds()
 snake = Snake()
 apple = Apple(snake)
 high_score = 0
+coins = 0
+head_color = HEAD_COLOR
+tail_color = TAIL_COLOR
+pause_message = ""
+roulette_skins = []
+roulette_step = 0
+roulette_next_ms = 0
 
 title_screen()
 
@@ -507,7 +640,11 @@ while True:
             if event.key in (pygame.K_q, pygame.K_ESCAPE):
                 quit_game()
             elif event.key == pygame.K_p:
+                finish_roulette_if_spinning()
                 game_on = not game_on
+                pause_message = ""
+            elif event.key == pygame.K_SPACE and not game_on:
+                roll_skin()
             elif event.key == pygame.K_F12:
                 if save_screenshot():
                     screenshot_notice_until = pygame.time.get_ticks() + 2000
@@ -517,7 +654,9 @@ while True:
                 # Abandon the current game and go back to the Title
                 # Screen (works while paused too). The difficulty chosen
                 # in Options is applied to the new game.
-                game_on = 1
+                finish_roulette_if_spinning()
+                pause_message = ""
+                game_on = True
                 snake = Snake()
                 apple = Apple(snake)
                 title_screen()
@@ -554,10 +693,16 @@ while True:
     apple.update()
 
     # Draw tail segments first and the head last, so the head is visible.
-    for square in snake.tail:
-        pygame.draw.rect(arena, TAIL_COLOR, square)
-
-    pygame.draw.rect(arena, HEAD_COLOR, snake.head)
+    if head_color == "rainbow":
+        current_head, _ = get_rainbow_colors()
+        for index, square in enumerate(snake.tail):
+            _, segment_color = get_rainbow_colors((index + 1) * 18)
+            pygame.draw.rect(arena, segment_color, square)
+        pygame.draw.rect(arena, current_head, snake.head)
+    else:
+        for square in snake.tail:
+            pygame.draw.rect(arena, tail_color, square)
+        pygame.draw.rect(arena, head_color, snake.head)
 
     # The tail length represents the number of apples collected.
     draw_score(len(snake.tail))
@@ -565,12 +710,14 @@ while True:
     # Compare the current score and the session high score and draw it in the lower left corner
     high_score = max(high_score, len(snake.tail))
     draw_high_score(high_score)
+    draw_coins(coins)
 
     # Collecting an apple schedules growth on the next snake update.
     # A new apple then appears for the player to collect.
     # A sound is played as well
     if apple.rect is not None and snake.head.colliderect(apple.rect):
         snake.get_apple()
+        coins += 1
         apple = Apple(snake)
         if apple.rect is None:
             center_prompt("You Win!", "Press to restart")
@@ -579,8 +726,7 @@ while True:
             apple = Apple(snake)
 
     if not game_on:
-        under_pause_label = arena.subsurface(pause_rect).copy()
-        arena.blit(pause_label, pause_rect)
+        draw_pause_menu()
 
     under_screenshot_label = None
     if pygame.time.get_ticks() < screenshot_notice_until:
@@ -591,9 +737,7 @@ while True:
     if under_screenshot_label is not None:
         # Keep the notice out of subsequent screenshots and prompt screens.
         arena.blit(under_screenshot_label, screenshot_rect)
-    if not game_on:
-        # The next update may draw Game Over over this frame.
-        arena.blit(under_pause_label, pause_rect)
 
-    # The selected difficulty controls both drawing and movement.
-    clock.tick(DIFFICULTIES[difficulty_index][1])
+    # The selected difficulty controls both drawing and movement during play,
+    # while the pause menu runs at 60 FPS for smooth roulette animation.
+    clock.tick(DIFFICULTIES[difficulty_index][1] if game_on else 60)
