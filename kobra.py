@@ -85,6 +85,11 @@ pygame.display.set_caption(WINDOW_TITLE)
 
 game_on = True
 show_grid = True
+games_played = 0  # Number of games finished since the program started.
+
+# Index into DIFFICULTIES. It is only changed in the Options screen, so
+# it is kept after a Game Over and restart. Closing the game resets it.
+difficulty_index = DEFAULT_DIFFICULTY
 
 # Index into DIFFICULTIES. It is only changed in the Options screen, so
 # it is kept after a Game Over and restart. Closing the game resets it.
@@ -249,6 +254,17 @@ def draw_grid():
         for y in range(0, HEIGHT, GRID_SIZE):
             rect = pygame.Rect(x, y, GRID_SIZE, GRID_SIZE)
             pygame.draw.rect(arena, GRID_COLOR, rect, 1)
+
+
+def draw_games_played(count):
+    """Draw how many games have finished in this session."""
+    games_played_text = SMALL_FONT.render(
+        f"Games played: {count}", True, SCORE_COLOR
+    )
+    games_played_rect = games_played_text.get_rect(
+        center=(WIDTH / 2, HEIGHT / 5)
+    )
+    arena.blit(games_played_text, games_played_rect)
 
 
 # Load all sound effects files as pygame pygame.mixer.Sound objects
@@ -501,7 +517,7 @@ class Snake:
 
     def update(self):
         """Check collisions, restart if needed, and move the snake."""
-        global apple, show_grid
+        global apple, show_grid, games_played
 
         # The head must not leave the arena. Check where the next move
         # would take it, so the snake dies at the wall, still visible.
@@ -527,10 +543,13 @@ class Snake:
         # Starting over here keeps the same Snake object in use. A new
         # apple is also created so that a restarted game has fresh food.
         if not self.alive:
+            pygame.draw.rect(arena, DEAD_HEAD_COLOR, snake.head)
+            # Count this finished game and show the total on the Game Over screen.
+            games_played += 1
+            draw_games_played(games_played)
             # Play the game-over sound once. It keeps playing while the
             # prompt below waits for a key, and is not triggered again.
             play_sound("game_over")
-            pygame.draw.rect(arena, DEAD_HEAD_COLOR, snake.head)
             draw_final_score(len(self.tail))
             key = center_prompt(
                     "Game Over", "Press to restart", "Press TAB for menu"
