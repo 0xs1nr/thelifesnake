@@ -65,17 +65,10 @@ Game Over screen shows your final score.
 Controls
 --------
 
-- **Arrow keys, WASD, or the numeric keypad:** Steer the snake. On the
-  keypad, use 8 (up), 4 (left), 6 (right), and 2 or 5 (down).
-- **P:** Pause or resume the game. A `Paused` label appears over the arena
-  until play resumes.
-- **G:** Show or hide the background grid. It does nothing while the game is
-  paused, and the grid is shown again when a new game starts.
-- **F12:** Save a screenshot of the game as a PNG file in the `screenshots`
-  directory next to `kobra.py`, which is created if needed. During gameplay
-  or pause, a successful save shows `Screenshot saved` for about two seconds.
-  Pressing F12 again restarts the timer after a successful save. The message
-  disappears even while paused and is not included in screenshots.
+- **Arrow keys or WASD:** Steer the snake.
+- **C:** Cycle the snake's color during play: green, yellow, blue, purple, then
+  back to green. The selected color is kept when you restart a game.
+- **P:** Pause or resume the game.
 - **Q or Escape:** Quit the game.
 
 At the start and Game Over screens, press any key other than Q or Escape
