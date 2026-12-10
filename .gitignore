@@ -162,3 +162,10 @@ cython_debug/
 # Emacs temp files
 *~
 \#*
+
+# Game screenshots (F12)
+screenshot-*.png
+
+# Local game settings
+config.json
+config.json.*.tmp
