@@ -62,6 +62,12 @@ itself. Hitting a wall or biting its own tail ends the game.
 The goal is simple: eat as many apples as you can. When the game ends, the
 Game Over screen shows your final score.
 
+Before a game starts, press **O** on the start screen to open the options
+panel. Use **Up/Down** to select an option and **Left/Right** to change its
+value. The panel lets you adjust the snake's speed and the number of apples
+present at once. The defaults are a speed of 7 and one apple. Press **Enter**
+to start the game.
+
 Controls
 --------
 
@@ -79,10 +85,14 @@ Controls
   or pause, a successful save shows `Screenshot saved` for about two seconds.
   Pressing F12 again restarts the timer after a successful save. The message
   disappears even while paused and is not included in screenshots.
+- **C:** Cycle the snake's color during play: green, yellow, blue, purple, then
+  back to green. The selected color is kept when you restart a game.
+- **P:** Pause or resume the game.
 - **Q or Escape:** Quit the game.
 
-At the start and Game Over screens, press any key other than Q or Escape
-to begin a new game.
+At the start and Game Over screens, press any key other than Q or Escape to
+begin a new game. On the start screen, press **O** to open the options panel
+instead.
 
 Programming Exercise
 --------------------
