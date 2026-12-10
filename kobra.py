@@ -17,6 +17,7 @@
 #   You should have received a copy of the GNU General Public License
 #   along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+import math
 import json
 import os
 import random
@@ -52,6 +53,7 @@ SELECTED_COLOR = "#00ff00"  # Marks the chosen difficulty in the menus.
 
 WINDOW_TITLE = "KobraPy"
 GAME_SPEED = 7  # Game-loop iterations per second.
+APPLE_LIFETIME_SECONDS = 10  # Time before an uneaten apple is replaced.
 MIN_GAME_SPEED = 1
 MAX_GAME_SPEED = 30
 MAX_APPLE_COUNT = WIDTH // GRID_SIZE * (HEIGHT // GRID_SIZE)
@@ -81,6 +83,10 @@ arena = pygame.display.set_mode((WIDTH, HEIGHT))
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 AUDIO_DIR = ASSETS_DIR / "audio"
 FONT_PATH = ASSETS_DIR / "font" / "GetVoIP-Grotesque.ttf"
+
+BIG_FONT = pygame.font.Font(FONT_PATH, int(WIDTH / 8))
+SMALL_FONT = pygame.font.Font(FONT_PATH, int(WIDTH / 20))
+APPLE_TIMER_FONT = pygame.font.Font(FONT_PATH, GRID_SIZE // 3)
 APPLE_SOUND_1_PATH = AUDIO_DIR / "APPLE_SOUND_1.mp3"
 APPLE_SOUND_2_PATH = AUDIO_DIR / "APPLE_SOUND_2.mp3"
 APPLE_SOUND_3_PATH = AUDIO_DIR / "APPLE_SOUND_3.mp3"
@@ -837,15 +843,33 @@ class Apple:
         ]
 
         self.rect = None
+        self.remaining_seconds = APPLE_LIFETIME_SECONDS
+        if available_cells:
+            x, y = random.choice(available_cells)
         position = choose_apple_position(snake)
         if position is not None:
             x, y = position
             self.rect = pygame.Rect(x, y, GRID_SIZE, GRID_SIZE)
 
+    def update(self, elapsed_seconds):
+        """Count down the apple's remaining lifetime."""
+        if self.rect is None:
+            return False
+
+        self.remaining_seconds = max(
+            0, self.remaining_seconds - elapsed_seconds
+        )
+        return self.remaining_seconds == 0
+
     def draw(self):
-        """Draw the apple."""
+        """Draw the apple and its remaining lifetime."""
         if self.rect is not None:
             pygame.draw.rect(arena, APPLE_COLOR, self.rect)
+            timer = APPLE_TIMER_FONT.render(
+                f"{math.ceil(self.remaining_seconds)}s", True, SCORE_COLOR
+            )
+            timer_rect = timer.get_rect(center=self.rect.center)
+            arena.blit(timer, timer_rect)
 
 
 def create_apples(snake, count):
@@ -871,6 +895,23 @@ screenshot_rect = screenshot_label.get_rect(midtop=(WIDTH // 2, HEIGHT // 5))
 screenshot_notice_until = 0
 
 
+def start_game():
+    global game_on
+
+    # Necessary for the game restart during a pause
+    game_on = True
+    arena.fill(ARENA_COLOR)
+    draw_grid()
+
+    snake = Snake()
+    apple = Apple(snake)
+
+    center_prompt(WINDOW_TITLE, "Press to start")
+
+    return snake, apple
+
+snake, apple = start_game()
+previous_frame_time = pygame.time.get_ticks()
 draw_grid()
 sounds = load_sounds()
 snake = Snake()
@@ -908,7 +949,32 @@ while True:
             elif event.key == pygame.K_p:
                 finish_roulette_if_spinning()
                 game_on = not game_on
-            # Ignore movement and color changes while paused.
+            elif event.key == pygame.K_r:
+                snake, apple = start_game()
+                pause_message = ""
+            elif event.key == pygame.K_SPACE and not game_on:
+                roll_skin()
+            elif event.key == pygame.K_F12:
+                if save_screenshot():
+                    screenshot_notice_until = (
+                        pygame.time.get_ticks() + NOTICE_DURATION_MS
+                    )
+                else:
+                    screenshot_notice_until = 0
+            elif event.key == pygame.K_TAB:
+                # Abandon the current game and go back to the Title
+                # Screen (works while paused too). The difficulty chosen
+                # in Options is applied to the new game.
+                finish_roulette_if_spinning()
+                pause_message = ""
+                game_on = True
+                snake = Snake()
+                apple = Apple(snake)
+                title_screen()
+                # Drop events queued for the old game.
+                break
+            
+            # Ignore movement keys while paused.
             elif not game_on:
                 continue
             elif event.key == pygame.K_c:
@@ -926,6 +992,24 @@ while True:
                 snake.ymov = 0
                 snake.xmov = -1
 
+    # Limit elapsed time to one normal frame so time spent waiting on a
+    # start or game-over prompt does not instantly expire a new apple.
+    current_frame_time = pygame.time.get_ticks()
+    elapsed_seconds = min(
+        (current_frame_time - previous_frame_time) / 1000,
+        1 / GAME_SPEED,
+    )
+    previous_frame_time = current_frame_time
+
+    # While paused, do not advance the snake, apple timer, or arena.
+    # The existing objects are still displayed below.
+    if game_on:
+        snake.update()
+        if apple.update(elapsed_seconds):
+            apple = Apple(snake)
+        arena.fill(ARENA_COLOR)
+        draw_grid()
+        apple.draw()
     # Advance the snake only during active play.
     if game_on:
         snake.update()
