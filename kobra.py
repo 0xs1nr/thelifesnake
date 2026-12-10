@@ -51,6 +51,10 @@ MESSAGE_COLOR = "#808080"
 SELECTED_COLOR = "#00ff00"  # Marks the chosen difficulty in the menus.
 
 WINDOW_TITLE = "KobraPy"
+GAME_SPEED = 7  # Game-loop iterations per second.
+MIN_GAME_SPEED = 1
+MAX_GAME_SPEED = 30
+MAX_APPLE_COUNT = WIDTH // GRID_SIZE * (HEIGHT // GRID_SIZE)
 SKIN_ROLL_COST = 5
 ROULETTE_STEPS = 14
 RAINBOW_CHANCE = 0.10
@@ -95,6 +99,13 @@ except FileNotFoundError:
 pygame.display.set_caption(WINDOW_TITLE)
 
 game_on = True
+game_speed = GAME_SPEED
+apple_count = 1
+
+
+# Helper functions.
+# These functions draw reusable parts of the screen.
+def center_prompt(title, subtitle, show_options=False):
 show_grid = True
 games_played = 0  # Number of games finished since the program started.
 
@@ -147,6 +158,9 @@ def center_prompt(title, subtitle, hint=None):
     # The window-close event must also work while we are waiting.
     while (event := pygame.event.wait()):
         if event.type == pygame.KEYDOWN:
+            if show_options and event.key == pygame.K_o:
+                configuration_panel()
+                return
             break
         if event.type == pygame.QUIT:
             quit_game()
@@ -361,6 +375,79 @@ def draw_grid():
         for y in range(0, HEIGHT, GRID_SIZE):
             rect = pygame.Rect(x, y, GRID_SIZE, GRID_SIZE)
             pygame.draw.rect(arena, GRID_COLOR, rect, 1)
+
+
+def configuration_panel():
+    """Let the player configure the game before starting a new game."""
+    global apple_count, game_speed
+
+    selected_option = 0
+    while True:
+        arena.fill(ARENA_COLOR)
+        draw_grid()
+
+        title = BIG_FONT.render("Options", True, SCORE_COLOR)
+        arena.blit(title, title.get_rect(center=(WIDTH / 2, HEIGHT / 4)))
+
+        options = (
+            f"Snake speed: {game_speed}",
+            f"Apples at once: {apple_count}",
+        )
+        for index, option in enumerate(options):
+            prefix = "> " if index == selected_option else "  "
+            color = SCORE_COLOR if index == selected_option else MESSAGE_COLOR
+            text = SMALL_FONT.render(prefix + option, True, color)
+            arena.blit(
+                text,
+                text.get_rect(center=(WIDTH / 2, HEIGHT / 2 + index * 70)),
+            )
+
+        instructions = (
+            "Up/Down: select option",
+            "Left/Right: change value",
+            "Enter: start game",
+            "Q or Escape: quit",
+        )
+        for index, instruction in enumerate(instructions):
+            text = SMALL_FONT.render(instruction, True, MESSAGE_COLOR)
+            arena.blit(
+                text,
+                text.get_rect(center=(WIDTH / 2, HEIGHT * 3 / 4 + index * 45)),
+            )
+
+        pygame.display.update()
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()
+
+            if event.type != pygame.KEYDOWN:
+                continue
+
+            if event.key in (pygame.K_q, pygame.K_ESCAPE):
+                pygame.quit()
+                sys.exit()
+            if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                return
+            if event.key == pygame.K_UP:
+                selected_option = (selected_option - 1) % 2
+            elif event.key == pygame.K_DOWN:
+                selected_option = (selected_option + 1) % 2
+            elif event.key in (pygame.K_LEFT, pygame.K_RIGHT):
+                change = -1 if event.key == pygame.K_LEFT else 1
+                if selected_option == 0:
+                    game_speed = min(
+                        MAX_GAME_SPEED,
+                        max(MIN_GAME_SPEED, game_speed + change),
+                    )
+                else:
+                    apple_count = min(
+                        MAX_APPLE_COUNT,
+                        max(1, apple_count + change),
+                    )
+
+        clock.tick(30)
 
 
 def draw_games_played(count):
@@ -651,8 +738,8 @@ class Snake:
         if self.tail and next_head == self.tail[0]:
             self.alive = False
 
-        # Starting over here keeps the same Snake object in use. A new
-        # apple is also created so that a restarted game has fresh food.
+        # Starting over here keeps the same Snake object in use. Fresh
+        # apples are created for the restarted game.
         if not self.alive:
             pygame.draw.rect(arena, DEAD_HEAD_COLOR, snake.head)
             # Count this finished game and show the total on the Game Over screen.
@@ -679,7 +766,7 @@ class Snake:
             self.alive = True
             self.got_apple = False
 
-            apple = Apple(self)
+            apples = create_apples(self, apple_count)
 
             # TAB goes back to the Title Screen, where the difficulty can
             # be changed. Any other key restarts right away.
@@ -731,7 +818,24 @@ def choose_apple_position(snake):
 class Apple:
     """Represent an apple in the arena."""
 
-    def __init__(self, snake):
+    def __init__(self, snake, other_apples=()):
+        # Choose from valid grid cells not occupied by the snake or apples.
+        occupied_cells = {(snake.head.x, snake.head.y)}
+        occupied_cells.update(
+            (segment.x, segment.y) for segment in snake.tail
+        )
+        occupied_cells.update(
+            (apple.rect.x, apple.rect.y)
+            for apple in other_apples
+            if apple.rect is not None
+        )
+        available_cells = [
+            (x, y)
+            for x in range(0, WIDTH, GRID_SIZE)
+            for y in range(0, HEIGHT, GRID_SIZE)
+            if (x, y) not in occupied_cells
+        ]
+
         self.rect = None
         position = choose_apple_position(snake)
         if position is not None:
@@ -742,6 +846,17 @@ class Apple:
         """Draw the apple."""
         if self.rect is not None:
             pygame.draw.rect(arena, APPLE_COLOR, self.rect)
+
+
+def create_apples(snake, count):
+    """Create up to count apples on distinct, unoccupied arena cells."""
+    apples = []
+    while len(apples) < count:
+        apple = Apple(snake, apples)
+        if apple.rect is None:
+            break
+        apples.append(apple)
+    return apples
 
 
 # Start a game.
@@ -759,6 +874,9 @@ screenshot_notice_until = 0
 draw_grid()
 sounds = load_sounds()
 snake = Snake()
+
+center_prompt(WINDOW_TITLE, "Press to start | O: options", show_options=True)
+apples = create_apples(snake, apple_count)
 apple = Apple(snake)
 high_score = 0
 coins = 0
@@ -815,7 +933,9 @@ while True:
     arena.fill(ARENA_COLOR)
     if show_grid:
         draw_grid()
-        apple.draw()
+        for apple in apples:
+            apple.draw()
+    apple.update()
 
     # Draw tail segments first and the head last, so the head is visible.
     head_color, tail_color = SNAKE_PALETTES[snake.palette_index]
@@ -835,6 +955,20 @@ while True:
 
     # Collecting an apple schedules growth on the next snake update.
     # A new apple then appears for the player to collect.
+    for apple in tuple(apples):
+        if apple.rect is not None and snake.head.colliderect(apple.rect):
+            snake.got_apple = True
+            apples.remove(apple)
+            if len(apples) < apple_count:
+                replacement = Apple(snake, apples)
+                if replacement.rect is not None:
+                    apples.append(replacement)
+            break
+
+    # Show this frame and limit how often the loop runs. The selected
+    # game_speed controls both drawing and movement.
+    pygame.display.update()
+    clock.tick(game_speed)
     # A sound is played as well
     if apple.rect is not None and snake.head.colliderect(apple.rect):
         snake.get_apple()
