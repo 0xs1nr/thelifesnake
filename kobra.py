@@ -17,6 +17,8 @@
 #   You should have received a copy of the GNU General Public License
 #   along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+import json
+import os
 import random
 import sys
 from datetime import datetime
@@ -51,6 +53,10 @@ RAINBOW_CHANCE = 0.10
 # Difficulty options: (label, game-loop iterations per second).
 DIFFICULTIES = (("Easy", 5), ("Medium", 7), ("Hard", 9))
 DEFAULT_DIFFICULTY = 1  # Index of "Medium".
+
+# Selected options are stored next to the script, wherever it is run from.
+CONFIG_PATH = Path(__file__).resolve().parent / "config.json"
+NOTICE_DURATION_MS = 2000  # Screenshot and configuration notices.
 
 
 # Set up Pygame.
@@ -87,19 +93,23 @@ game_on = True
 show_grid = True
 games_played = 0  # Number of games finished since the program started.
 
-# Index into DIFFICULTIES. It is only changed in the Options screen, so
-# it is kept after a Game Over and restart. Closing the game resets it.
+# Index into DIFFICULTIES. It is changed in the Options screen and saved
+# to CONFIG_PATH, so it persists between game launches.
 difficulty_index = DEFAULT_DIFFICULTY
 
-# Index into DIFFICULTIES. It is only changed in the Options screen, so
-# it is kept after a Game Over and restart. Closing the game resets it.
-difficulty_index = DEFAULT_DIFFICULTY
+# Text of the current configuration warning, and when it expires.
+config_warning = ()
+config_warning_until = 0
 
 
 # Helper functions.
 # These functions handle reusable game actions and screen drawing.
 def quit_game():
-    """Close the game window and exit the program."""
+    """Save the options, close the game window and exit the program."""
+    try:
+        save_config()
+    except OSError as error:
+        print(f"Could not save {CONFIG_PATH}: {error}", file=sys.stderr)
     pygame.quit()
     sys.exit()
 
@@ -166,6 +176,9 @@ def draw_menu(title, options, cursor, chosen=None):
         rect = surface.get_rect(center=(WIDTH / 2, HEIGHT / 2 + index * HEIGHT / 10))
         arena.blit(surface, rect)
 
+    # The whole menu is redrawn each time, so nothing needs restoring.
+    # Menus use a higher position, so the warning does not hide the title.
+    draw_config_warning(HEIGHT // 20)
     pygame.display.update()
 
 
@@ -177,7 +190,8 @@ def run_menu(title, options, cursor=0, chosen=None):
     draw_menu(title, options, cursor, chosen)
 
     while True:
-        event = pygame.event.wait()
+        # Wake up regularly, even without input, so warnings can expire.
+        event = pygame.event.wait(100)
 
         if event.type == pygame.QUIT:
             quit_game()
@@ -211,6 +225,10 @@ def options_screen():
             return
         difficulty_index = choice
         cursor = choice
+        try:
+            save_config()
+        except OSError as error:
+            show_config_warning("Could not update config.json", error.strerror)
 
 
 def title_screen():
@@ -235,6 +253,90 @@ def save_screenshot():
         print(f"Could not save screenshot: {error}", file=sys.stderr)
         return False
     return True
+
+
+def show_config_warning(title, detail):
+    """Show a warning box for a few seconds without pausing the game."""
+    global config_warning, config_warning_until
+
+    config_warning = (title, detail)
+    config_warning_until = pygame.time.get_ticks() + NOTICE_DURATION_MS
+
+
+def draw_config_warning(top=HEIGHT // 5):
+    """Draw the active warning, if any, styled like the screenshot notice.
+
+    Return a list of (area, previous contents) pairs, so the caller can
+    restore what the warning covered.
+    """
+    covered = []
+    if pygame.time.get_ticks() >= config_warning_until:
+        return covered
+
+    for line in config_warning:
+        label = SMALL_FONT.render(line, True, SCORE_COLOR, ARENA_COLOR)
+        rect = label.get_rect(midtop=(WIDTH // 2, top)).clip(arena.get_rect())
+        covered.append((rect, arena.subsurface(rect).copy()))
+        arena.blit(label, label.get_rect(midtop=(WIDTH // 2, top)))
+        top += label.get_height()
+
+    return covered
+
+
+def save_config():
+    """Write the current options atomically. Raise OSError on failure."""
+    # The temporary file must be in the same directory as the target,
+    # so that os.replace() can swap them atomically.
+    temp_path = CONFIG_PATH.with_name(f"{CONFIG_PATH.name}.{os.getpid()}.tmp")
+    try:
+        with open(temp_path, "w", encoding="utf-8") as file:
+            json.dump({"difficulty": difficulty_index}, file)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temp_path, CONFIG_PATH)
+    finally:
+        # After a successful replace there is nothing left to remove.
+        try:
+            temp_path.unlink()
+        except OSError:
+            pass
+
+
+def load_config():
+    """Load the stored options, creating the file on a fresh launch."""
+    global difficulty_index
+
+    difficulty_index = DEFAULT_DIFFICULTY
+    fallback = f"Using {DIFFICULTIES[DEFAULT_DIFFICULTY][0]}"
+
+    try:
+        with open(CONFIG_PATH, encoding="utf-8") as file:
+            data = json.load(file)
+    except FileNotFoundError:
+        try:
+            save_config()
+        except OSError as error:
+            show_config_warning(
+                "Could not create config.json", error.strerror
+            )
+        return
+    except OSError as error:
+        show_config_warning(
+            "Could not read config.json", error.strerror
+        )
+        return
+    except (ValueError, RecursionError):
+        # Invalid JSON, invalid UTF-8 or absurdly nested data.
+        show_config_warning("config.json is corrupted", fallback)
+        return
+
+    value = data.get("difficulty") if isinstance(data, dict) else None
+
+    # type() rather than isinstance(), because bool is a subclass of int.
+    if type(value) is int and 0 <= value < len(DIFFICULTIES):
+        difficulty_index = value
+    else:
+        show_config_warning("Invalid value in config.json", fallback)
 
 
 def draw_final_score(final_score):
@@ -658,6 +760,7 @@ roulette_skins = []
 roulette_step = 0
 roulette_next_ms = 0
 
+load_config()
 title_screen()
 
 
@@ -683,7 +786,9 @@ while True:
                 roll_skin()
             elif event.key == pygame.K_F12:
                 if save_screenshot():
-                    screenshot_notice_until = pygame.time.get_ticks() + 2000
+                    screenshot_notice_until = (
+                        pygame.time.get_ticks() + NOTICE_DURATION_MS
+                    )
                 else:
                     screenshot_notice_until = 0
             elif event.key == pygame.K_TAB:
@@ -770,7 +875,15 @@ while True:
         under_screenshot_label = arena.subsurface(screenshot_rect).copy()
         arena.blit(screenshot_label, screenshot_rect)
 
+    # Stay below the screenshot notice if both are visible.
+    under_warning = draw_config_warning(
+        screenshot_rect.bottom if under_screenshot_label
+        else screenshot_rect.top
+    )
+
     pygame.display.update()
+    for rect, covered in under_warning:
+        arena.blit(covered, rect)
     if under_screenshot_label is not None:
         # Keep the notice out of subsequent screenshots and prompt screens.
         arena.blit(under_screenshot_label, screenshot_rect)
