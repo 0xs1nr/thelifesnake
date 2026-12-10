@@ -7,7 +7,14 @@ Requirements
 ------------
 
 - Python 3
-- Pygame (https://www.pygame.org)
+- pygame-ce, the Pygame Community Edition (https://pyga.me)
+
+The Python packages the game depends on are recorded in
+[`requirements.txt`](../requirements.txt).
+
+pygame-ce replaces the original `pygame` package and cannot be installed
+alongside it. If `pygame` is already installed in your environment, run
+`python -m pip uninstall pygame` before installing the requirements.
 
 Setup and Running
 -----------------
@@ -21,7 +28,7 @@ On Linux/macOS:
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install pygame
+python -m pip install -r requirements.txt
 python kobra.py
 ```
 
@@ -30,7 +37,7 @@ On Windows (PowerShell):
 ```powershell
 python -m venv .venv
 .venv\\Scripts\\Activate.ps1
-python -m pip install pygame
+python -m pip install -r requirements.txt
 python kobra.py
 ```
 
@@ -45,10 +52,15 @@ Guide a snake through a rectangular arena, collecting apples that appear at
 random unoccupied grid positions within the arena. Each apple increases your
 score and makes the snake grow longer.
 
+A high score shows up in each session, so you can always try to improve at each play!
+The snake's current movement direction (`UP`, `DOWN`, `LEFT`, or `RIGHT`) is
+also displayed in the lower right corner and updates as you steer.
+
 But beware! The arena borders are electrified, and the snake is poisonous to
 itself. Hitting a wall or biting its own tail ends the game.
 
-The goal is simple: eat as many apples as you can.
+The goal is simple: eat as many apples as you can. When the game ends, the
+Game Over screen shows your final score.
 
 Controls
 --------
