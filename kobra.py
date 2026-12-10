@@ -33,9 +33,14 @@ import pygame
 WIDTH, HEIGHT = 800, 800  # Game screen dimensions.
 GRID_SIZE = 50  # Side length of each grid cell.
 
-HEAD_COLOR = "#00aa00"
+# Each palette pairs a darker head with a lighter tail.
+SNAKE_PALETTES = (
+    ("#00aa00", "#00ff00"),  # Green.
+    ("#c89b00", "#ffe45c"),  # Yellow.
+    ("#2878cc", "#75baff"),  # Blue.
+    ("#a75acf", "#e2a2ff"),  # Purple.
+)
 DEAD_HEAD_COLOR = "#4b0082"
-TAIL_COLOR = "#00ff00"
 APPLE_COLOR = "#aa0000"
 ARENA_COLOR = "#202020"
 GRID_COLOR = "#3c3c3b"
@@ -683,7 +688,11 @@ class Snake:
         self.tail = []
         self.alive = True
         self.got_apple = False
-        self.curr_apple_sound = 0
+        self.palette_index = 0
+
+    def cycle_color(self):
+        """Select the next palette, wrapping back to green."""
+        self.palette_index = (self.palette_index + 1) % len(SNAKE_PALETTES)
 
     def _set_random_direction(self):
         """Choose a direction with at least half the grid as clearance."""
@@ -899,37 +908,12 @@ while True:
             elif event.key == pygame.K_p:
                 finish_roulette_if_spinning()
                 game_on = not game_on
-                pause_message = ""
-            elif event.key == pygame.K_SPACE and not game_on:
-                roll_skin()
-            elif event.key == pygame.K_F12:
-                if save_screenshot():
-                    screenshot_notice_until = (
-                        pygame.time.get_ticks() + NOTICE_DURATION_MS
-                    )
-                else:
-                    screenshot_notice_until = 0
-            elif event.key == pygame.K_TAB:
-                # Abandon the current game and go back to the Title
-                # Screen (works while paused too). The difficulty chosen
-                # in Options is applied to the new game.
-                finish_roulette_if_spinning()
-                pause_message = ""
-                game_on = True
-                snake = Snake()
-                apple = Apple(snake)
-                title_screen()
-                # Drop events queued for the old game.
-                break
-            
-            # Ignore movement keys while paused.
+            # Ignore movement and color changes while paused.
             elif not game_on:
                 continue
-            elif event.key == pygame.K_g:
-                show_grid = not show_grid
-            elif event.key in (
-                pygame.K_DOWN, pygame.K_s, pygame.K_KP2, pygame.K_KP5
-            ):
+            elif event.key == pygame.K_c:
+                snake.cycle_color()
+            elif event.key == pygame.K_DOWN or event.key == pygame.K_s:
                 snake.ymov = 1
                 snake.xmov = 0
             elif event.key in (pygame.K_UP, pygame.K_w, pygame.K_KP8):
@@ -954,16 +938,11 @@ while True:
     apple.update()
 
     # Draw tail segments first and the head last, so the head is visible.
-    if head_color == "rainbow":
-        current_head, _ = get_rainbow_colors()
-        for index, square in enumerate(snake.tail):
-            _, segment_color = get_rainbow_colors((index + 1) * 18)
-            pygame.draw.rect(arena, segment_color, square)
-        pygame.draw.rect(arena, current_head, snake.head)
-    else:
-        for square in snake.tail:
-            pygame.draw.rect(arena, tail_color, square)
-        pygame.draw.rect(arena, head_color, snake.head)
+    head_color, tail_color = SNAKE_PALETTES[snake.palette_index]
+    for square in snake.tail:
+        pygame.draw.rect(arena, tail_color, square)
+
+    pygame.draw.rect(arena, head_color, snake.head)
 
     # The tail length represents the number of apples collected.
     draw_score(len(snake.tail))
